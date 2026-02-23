@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth bg-slate-50">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Missão Especialista | Classificação de Resíduos</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- HTML2PDF para geração do Relatório -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        heading: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        theme: {
+                            red: '#FF0000',
+                            dark: '#1A1A1A',
+                            light: '#F4F4F5'
+                        },
+                        brand: {
+                            50: '#f0fdf4',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            900: '#14532d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .step-container {
+            display: none;
+            opacity: 0;
+            transform: translateX(20px);
+            transition: all 0.5s ease-in-out;
+        }
+        .step-container.active {
+            display: block;
+            opacity: 1;
+            transform: translateX(0);
+        }
+        
+        .option-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .option-card:hover {
+            border-color: #22c55e;
+            background-color: #f0fdf4;
+        }
+        .option-card.selected-correct {
+            border-color: #22c55e;
+            background-color: #dcfce7;
+            box-shadow: 0 0 0 2px #22c55e;
+        }
+        .option-card.selected-wrong {
+            border-color: #ef4444;
+            background-color: #fee2e2;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+        }
+
+        /* Estilos específicos para o PDF impresso */
+        #report-template {
+            display: none;
+            background: white;
+            color: black;
+        }
+        
+        /* Classe essencial para não cortar conteúdo na quebra de página */
+        .pdf-block {
+            page-break-inside: avoid;
+            break-inside: avoid;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body class="text-slate-800 font-sans min-h-screen flex flex-col antialiased bg-[url('data:image/svg+xml,%3Csvg width=\'20\' height=\'20\' viewBox=\'0 0 20 20\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cg fill=\'%2394a3b8\' fill-opacity=\'0.1\' fill-rule=\'evenodd\'%3E%3Ccircle cx=\'3\' cy=\'3\' r=\'3\'/%3E%3Cg%3E%3C/svg%3E')]">
+
+    <!-- Navbar Minimalista -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg bg-theme-red flex items-center justify-center text-white font-bold text-xl">
+                    <i class="fa-solid fa-leaf text-sm"></i>
+                </div>
+                <span class="font-heading font-bold text-lg hidden sm:block">Missão: Especialista Ambiental</span>
+            </div>
+            <div class="text-sm font-bold text-brand-600 bg-brand-50 px-3 py-1 rounded-full border border-brand-200" id="progress-text">Preparação</div>
+        </div>
+        <!-- Barra de Progresso -->
+        <div class="h-1.5 w-full bg-slate-100">
+            <div id="progress-bar" class="h-full bg-theme-red transition-all duration-500 w-0"></div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex items-center justify-center p-4 py-8 md:py-12">
+        <div class="max-w-3xl w-full bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden relative">
+            
+            <!-- ETAPA 0: Identificação -->
+            <div id="step-0" class="step-container active p-6 md:p-12 text-center">
+                <div class="w-20 h-20 mx-auto bg-slate-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                    <i class="fa-solid fa-user-gear text-4xl text-slate-700"></i>
+                </div>
+                <h1 class="text-3xl font-heading font-bold mb-4 text-slate-900">Bem-vindo(a) à Missão!</h1>
+                <p class="text-slate-600 mb-8 max-w-lg mx-auto">
+                    Nesta jornada, você vai colocar à prova seus conhecimentos sobre a <strong>Norma ABNT NBR 10004</strong> e a Gestão de Resíduos. 
+                    Prepare-se para pesquisar, escrever e resolver problemas reais do chão de fábrica. Ao final, um relatório PDF será gerado para o seu professor.
+                </p>
+                
+                <div class="max-w-md mx-auto text-left bg-slate-50 p-6 rounded-xl border border-slate-200">
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Qual é o seu nome completo?</label>
+                        <input type="text" id="student-name" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-theme-red focus:border-theme-red outline-none transition" placeholder="Ex: João Silva Costa" autocomplete="off">
+                    </div>
+                    <div class="mb-2">
+                        <label class="block text-sm font-bold text-slate-700 mb-2">Qual é a sua turma?</label>
+                        <input type="text" id="student-class" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-theme-red focus:border-theme-red outline-none transition" placeholder="Ex: Auxiliar de Linha de Produção - Turma A" autocomplete="off">
+                    </div>
+                    
+                    <button onclick="goToStep(1, validateStep0)" class="w-full mt-6 bg-theme-red hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg transition shadow-lg flex items-center justify-center gap-2 group">
+                        Iniciar Missão <i class="fa-solid fa-arrow-right group-hover:translate-x-1 transition"></i>
+                    </button>
+                    <p id="error-0" class="text-red-500 text-sm mt-3 hidden text-center font-medium"><i class="fa-solid fa-circle-exclamation"></i> Por favor, preencha seu nome e turma para continuar.</p>
+                </div>
+            </div>
+
+            <!-- ETAPA 1: Pesquisa Base (Mais Completa) -->
+            <div id="step-1" class="step-container p-6 md:p-12">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-sm font-bold mb-6 border border-blue-200">
+                    <i class="fa-solid fa-book-open"></i> Etapa 1: Investigação Teórica
+                </div>
+                <h2 class="text-2xl font-heading font-bold mb-4">A Base de Tudo</h2>
+                <p class="text-slate-600 mb-6">
+                    Antes de ir para a área de produção, você precisa dominar os conceitos. Faça uma pesquisa rápida no seu material de apoio e responda com <strong>suas próprias palavras</strong>.
+                </p>
+                
+                <div class="space-y-6">
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                        <label class="block text-sm font-bold text-slate-800 mb-2">
+                            1. O que torna um resíduo "Classe I - Perigoso"? (Cite pelo menos três características de periculosidade)
+                        </label>
+                        <textarea id="q1-text" rows="2" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" placeholder="Ex: Inflamabilidade, toxicidade..."></textarea>
+                    </div>
+                    
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                        <label class="block text-sm font-bold text-slate-800 mb-2">
+                            2. Qual a principal diferença entre resíduos Classe II A (Não Inertes) e Classe II B (Inertes)?
+                        </label>
+                        <textarea id="q2-text" rows="2" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" placeholder="Explique com suas palavras..."></textarea>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 shadow-sm">
+                        <label class="block text-sm font-bold text-slate-800 mb-2">
+                            3. O que é o MTR (Manifesto de Transporte de Resíduos) e por que ele é obrigatório para resíduos industriais?
+                        </label>
+                        <textarea id="q3-text" rows="2" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none resize-none" placeholder="Pesquise sobre rastreabilidade ambiental e responda..."></textarea>
+                    </div>
+                </div>
+
+                <div class="mt-8 flex justify-between items-center">
+                    <p id="error-1" class="text-red-500 text-sm hidden font-medium"><i class="fa-solid fa-circle-exclamation"></i> Preencha todos os campos com respostas completas para avançar.</p>
+                    <button onclick="goToStep(2, validateStep1Text)" class="ml-auto bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-8 rounded-lg transition flex items-center gap-2 shadow-lg">
+                        Avançar <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ETAPA 2: Situação 1 -->
+            <div id="step-2" class="step-container p-6 md:p-12">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-sm font-bold mb-6 border border-orange-200">
+                    <i class="fa-solid fa-helmet-safety"></i> Etapa 2: Situação Real na Fábrica
+                </div>
+                <h2 class="text-2xl font-heading font-bold mb-4">O Derramamento</h2>
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 mb-8 flex gap-4 shadow-inner">
+                    <div class="text-orange-500 text-3xl mt-1"><i class="fa-solid fa-oil-can"></i></div>
+                    <p class="text-slate-700 italic">
+                        "Você está auxiliando na manutenção da Prensa Hidráulica nº 04. Houve um vazamento de óleo lubrificante. Você limpou tudo utilizando bastante estopa. Agora você tem nas mãos um monte de <strong>estopa encharcada de óleo de máquina</strong>."
+                    </p>
+                </div>
+
+                <p class="font-bold text-slate-800 mb-4 text-lg">Como você classifica e onde deve descartar este material?</p>
+                
+                <div class="space-y-3" id="options-c1">
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c1', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Classe II A - Lixo Comum</span>
+                            <span class="text-sm text-slate-600">Como é apenas tecido de algodão, descarto na lixeira normal do setor.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c1', this, true, 'Classe I - Perigoso (Devido à contaminação por óleo)')">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block text-red-600">Classe I - Perigoso</span>
+                            <span class="text-sm text-slate-600">O óleo contaminou a estopa, tornando-a tóxica e inflamável. Vai para o tambor vermelho (ou específico) de resíduos perigosos.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c1', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Classe II B - Reciclável</span>
+                            <span class="text-sm text-slate-600">Posso colocar para reciclagem de tecidos junto com plásticos e papelão.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feedback Div -->
+                <div id="feedback-c1" class="mt-6 hidden p-4 rounded-lg text-sm font-medium"></div>
+
+                <div class="mt-8 flex justify-end">
+                    <button id="btn-next-2" onclick="goToStep(3)" class="hidden bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-8 rounded-lg transition items-center gap-2 shadow-lg">
+                        Próximo Desafio <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ETAPA 3: Situação 2 -->
+            <div id="step-3" class="step-container p-6 md:p-12">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-50 text-purple-700 text-sm font-bold mb-6 border border-purple-200">
+                    <i class="fa-solid fa-bolt"></i> Etapa 3: A Rasteira
+                </div>
+                <h2 class="text-2xl font-heading font-bold mb-4">Luzes Apagadas</h2>
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 mb-8 flex gap-4 shadow-inner">
+                    <div class="text-purple-500 text-3xl mt-1"><i class="fa-regular fa-lightbulb"></i></div>
+                    <p class="text-slate-700 italic">
+                        "Durante a organização do almoxarifado, o seu supervisor pede para você descartar algumas <strong>lâmpadas tubulares fluorescentes que se quebraram</strong>. O vidro está todo estilhaçado na caixa."
+                    </p>
+                </div>
+
+                <p class="font-bold text-slate-800 mb-4 text-lg">Vidro normalmente é Classe II B (Inerte). Mas neste caso específico das lâmpadas fluorescentes, o que ditam as regras ambientais?</p>
+                
+                <div class="space-y-3" id="options-c2">
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c2', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Classe II B - Inerte (Vidro)</span>
+                            <span class="text-sm text-slate-600">Descarto no coletor verde (vidro) de reciclagem, pois é o material em maior quantidade na lâmpada.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c2', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Classe II A - Não Inerte</span>
+                            <span class="text-sm text-slate-600">Descarto no lixo comum/orgânico, pois o pó de dentro da lâmpada se dissolve na chuva sem problemas.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c2', this, true, 'Classe I - Perigoso (Contém Mercúrio e Fósforo)')">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block text-red-600">Classe I - Perigoso</span>
+                            <span class="text-sm text-slate-600">Lâmpadas fluorescentes contêm metais pesados (como vapor de mercúrio) e o seu pó é altamente tóxico. Devem ser destinadas para descontaminação.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feedback Div -->
+                <div id="feedback-c2" class="mt-6 hidden p-4 rounded-lg text-sm font-medium"></div>
+
+                <div class="mt-8 flex justify-end">
+                    <button id="btn-next-3" onclick="goToStep(4)" class="hidden bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-8 rounded-lg transition items-center gap-2 shadow-lg">
+                        Mais um Desafio <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ETAPA 4: Situação 3 (Nova) -->
+            <div id="step-4" class="step-container p-6 md:p-12">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-sm font-bold mb-6 border border-emerald-200">
+                    <i class="fa-solid fa-boxes-packing"></i> Etapa 4: Organização da Linha
+                </div>
+                <h2 class="text-2xl font-heading font-bold mb-4">Fim de Expediente</h2>
+                <div class="bg-slate-50 p-5 rounded-xl border border-slate-200 mb-8 flex gap-4 shadow-inner">
+                    <div class="text-emerald-500 text-3xl mt-1"><i class="fa-solid fa-recycle"></i></div>
+                    <p class="text-slate-700 italic">
+                        "O turno está acabando e você precisa organizar a linha de produção após a montagem de um grande lote de peças. Sobraram várias <strong>caixas de papelão limpas, plásticos bolha (embalagens) e restos do seu lanche do intervalo (casca de maçã).</strong>"
+                    </p>
+                </div>
+
+                <p class="font-bold text-slate-800 mb-4 text-lg">Como tratar o papelão e o plástico em relação ao resto de alimento?</p>
+                
+                <div class="space-y-3" id="options-c3">
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c3', this, true, 'Separar: Classe II A Reciclável (Embalagens) e Classe II A Orgânico (Lanche)')">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block text-emerald-600">Ambos são Classe II A, mas devem ser separados.</span>
+                            <span class="text-sm text-slate-600">O papelão/plástico vai para os coletores de recicláveis (Azul/Vermelho) e a casca de maçã vai para o lixo orgânico (Marrom). Misturar os dois inviabiliza a reciclagem do papelão.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c3', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Tudo é Classe II B - Inerte</span>
+                            <span class="text-sm text-slate-600">Como nenhum deles é venenoso ou inflamável, todos são inertes e podem ser jogados juntos na mesma caçamba da fábrica.</span>
+                        </div>
+                    </div>
+                    <div class="option-card p-4 rounded-lg border-2 border-slate-200 flex items-start gap-3" onclick="selectOption('c3', this, false)">
+                        <div class="mt-1 text-slate-400"><i class="fa-regular fa-circle"></i></div>
+                        <div>
+                            <span class="font-bold block">Tudo é Classe I - Perigoso</span>
+                            <span class="text-sm text-slate-600">O papelão atrai ratos e baratas, tornando-se um risco biológico para a fábrica, devendo ir para o lixo perigoso.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Feedback Div -->
+                <div id="feedback-c3" class="mt-6 hidden p-4 rounded-lg text-sm font-medium"></div>
+
+                <div class="mt-8 flex justify-end">
+                    <button id="btn-next-4" onclick="goToStep(5)" class="hidden bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-8 rounded-lg transition items-center gap-2 shadow-lg">
+                        Ir para a Conclusão <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ETAPA 5: Conclusão Textual -->
+            <div id="step-5" class="step-container p-6 md:p-12">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-theme-light text-slate-800 text-sm font-bold mb-6 border border-slate-300">
+                    <i class="fa-solid fa-pen-to-square"></i> Etapa Final: Reflexão
+                </div>
+                <h2 class="text-2xl font-heading font-bold mb-4">Relatório Final</h2>
+                <p class="text-slate-600 mb-6">
+                    Você chegou ao fim da análise prática. Para finalizar sua certificação de "Auxiliar Consciente", escreva uma conclusão com suas palavras.
+                </p>
+                
+                <div class="bg-slate-50 p-6 rounded-xl border border-slate-200 mb-8 shadow-inner">
+                    <label class="block text-sm font-bold text-slate-800 mb-3">
+                        Por que a separação correta dos resíduos industriais não é apenas uma "regra chata", mas sim algo vital para a segurança dos trabalhadores, para o meio ambiente e para a imagem da empresa?
+                    </label>
+                    <textarea id="q-final-text" rows="5" class="w-full px-4 py-3 rounded-lg border border-slate-300 focus:ring-2 focus:ring-theme-red focus:border-theme-red outline-none resize-none" placeholder="Elabore o seu raciocínio final aqui..."></textarea>
+                    <p id="error-5" class="text-red-500 text-sm hidden mt-2 font-medium"><i class="fa-solid fa-circle-exclamation"></i> Por favor, escreva sua conclusão de forma completa.</p>
+                </div>
+
+                <div class="flex justify-between items-center">
+                    <button onclick="generateReport()" class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-4 px-8 rounded-lg transition flex items-center justify-center gap-3 shadow-xl">
+                        <i class="fa-solid fa-file-pdf text-xl"></i> Gerar Relatório e Finalizar Missão
+                    </button>
+                </div>
+            </div>
+
+            <!-- ETAPA 6: Sucesso -->
+            <div id="step-6" class="step-container p-6 md:p-12 text-center">
+                <div class="w-24 h-24 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                    <i class="fa-solid fa-check-double text-5xl text-green-600"></i>
+                </div>
+                <h2 class="text-3xl font-heading font-bold mb-4 text-slate-900">Missão Cumprida!</h2>
+                <p class="text-slate-600 mb-8 max-w-lg mx-auto">
+                    Excelente trabalho, <strong id="display-name" class="text-slate-900"></strong>. Suas respostas foram compiladas em um documento profissional. 
+                    Se o PDF não foi baixado automaticamente, você pode clicar no botão abaixo. <strong>Não se esqueça de enviá-lo ao seu professor(a).</strong>
+                </p>
+                
+                <button onclick="downloadPDF()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-3 px-6 rounded-lg transition border border-slate-300 flex items-center justify-center gap-2 mx-auto shadow-sm">
+                    <i class="fa-solid fa-download"></i> Baixar Novamente o PDF
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- TEMPLATE DO RELATÓRIO PDF (Oculto da UI principal, usado pelo html2pdf) -->
+    <div id="pdf-content" class="hidden">
+        <div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 800px; margin: 0 auto; background: white; padding: 10px;">
+            <!-- Header do Relatório -->
+            <div class="pdf-block" style="border-bottom: 2px solid #e2e8f0; padding-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end;">
+                <div>
+                    <h1 style="margin: 0; color: #0f172a; font-size: 24px;">Relatório de Atividade Prática</h1>
+                    <p style="margin: 5px 0 0 0; color: #64748b; font-size: 14px;">Gestão e Classificação de Resíduos Industriais (NBR 10004)</p>
+                </div>
+                <div style="text-align: right; color: #64748b; font-size: 12px;">
+                    <p style="margin: 0; font-weight: bold; color: #FF0000;">ESCOLA / INSTITUIÇÃO TÉCNICA</p>
+                    <p style="margin: 2px 0;">Curso: Aprendizagem Industrial</p>
+                    <p style="margin: 2px 0;">Data: <span id="pdf-date"></span></p>
+                </div>
+            </div>
+
+            <!-- Dados do Aluno -->
+            <div class="pdf-block" style="background-color: #f8fafc; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; display: flex; justify-content: space-between;">
+                <div>
+                    <p style="margin: 0; font-size: 14px;"><strong>Aluno(a) / Aprendiz:</strong> <span id="pdf-name" style="font-size: 15px; color: #0f172a;"></span></p>
+                </div>
+                <div>
+                    <p style="margin: 0; font-size: 14px;"><strong>Turma:</strong> <span id="pdf-class" style="font-size: 15px; color: #0f172a;"></span></p>
+                </div>
+            </div>
+
+            <!-- Respostas Textuais (Etapa 1) -->
+            <div class="pdf-block">
+                <h2 style="font-size: 18px; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 15px;">1. Investigação Teórica</h2>
+                
+                <div style="margin-bottom: 15px;">
+                    <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">1.1. Características de um resíduo "Classe I - Perigoso":</p>
+                    <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 13px; color: #475569; font-style: italic;">
+                        "<span id="pdf-q1"></span>"
+                    </div>
+                </div>
+            </div>
+
+            <div class="pdf-block">
+                <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">1.2. Diferença entre Classe II A (Não Inertes) e Classe II B (Inertes):</p>
+                <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 13px; color: #475569; font-style: italic;">
+                    "<span id="pdf-q2"></span>"
+                </div>
+            </div>
+
+            <div class="pdf-block">
+                <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">1.3. O que é o MTR (Manifesto de Transporte de Resíduos):</p>
+                <div style="background-color: #f1f5f9; padding: 10px; border-radius: 6px; font-size: 13px; color: #475569; font-style: italic;">
+                    "<span id="pdf-q3"></span>"
+                </div>
+            </div>
+
+            <!-- Respostas Casos (Etapas 2, 3 e 4) -->
+            <div class="pdf-block">
+                <h2 style="font-size: 18px; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 15px;">2. Resolução de Casos Práticos no Chão de Fábrica</h2>
+                
+                <div style="margin-bottom: 15px;">
+                    <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">Situação 1: Estopa encharcada de óleo lubrificante</p>
+                    <p style="margin: 0; font-size: 13px; color: #16a34a;"><strong>Decisão Correta do Aluno:</strong> ✔ <span id="pdf-c1"></span></p>
+                </div>
+            </div>
+
+            <div class="pdf-block">
+                <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">Situação 2: Lâmpadas tubulares fluorescentes quebradas</p>
+                <p style="margin: 0; font-size: 13px; color: #16a34a;"><strong>Decisão Correta do Aluno:</strong> ✔ <span id="pdf-c2"></span></p>
+            </div>
+
+            <div class="pdf-block">
+                <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">Situação 3: Caixas de papelão, plástico e resto de lanche</p>
+                <p style="margin: 0; font-size: 13px; color: #16a34a;"><strong>Decisão Correta do Aluno:</strong> ✔ <span id="pdf-c3"></span></p>
+            </div>
+
+            <!-- Conclusão (Etapa 5) -->
+            <div class="pdf-block">
+                <h2 style="font-size: 18px; color: #0f172a; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 15px;">3. Reflexão e Conclusão</h2>
+                <div style="margin-bottom: 20px;">
+                    <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: bold; color: #334155;">Por que a separação é vital para a indústria?</p>
+                    <div style="background-color: #fef2f2; border: 1px solid #fecaca; padding: 15px; border-radius: 6px; font-size: 14px; color: #991b1b; font-style: italic; line-height: 1.5;">
+                        "<span id="pdf-final"></span>"
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Assinatura -->
+            <div class="pdf-block" style="margin-top: 40px; text-align: center;">
+                <div style="width: 300px; border-top: 1px solid #94a3b8; margin: 0 auto; padding-top: 10px;">
+                    <p style="margin: 0; font-size: 12px; color: #64748b;">Assinatura Digital - Sistema de Aprendizagem Industrial</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variáveis Globais de Estado
+        let currentData = {
+            name: '',
+            studentClass: '',
+            q1: '',
+            q2: '',
+            q3: '',
+            c1_choice: '',
+            c2_choice: '',
+            c3_choice: '',
+            final_conclusion: ''
+        };
+
+        let currentStep = 0;
+        const totalSteps = 6; // Agora temos do passo 0 ao 6
+
+        // Função de navegação com validação
+        function goToStep(stepNum, validationFunc = null) {
+            if (validationFunc && !validationFunc()) {
+                return; // Se a validação falhar, não avança
+            }
+
+            // Atualiza barra de progresso (calculado para 6 etapas visualmente)
+            const progress = (stepNum / totalSteps) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+            
+            const titles = ["Preparação", "Pesquisa Teórica", "Fábrica: Máquinas", "Fábrica: Almoxarifado", "Fábrica: Final de Linha", "Relatório Final", "Concluído"];
+            document.getElementById('progress-text').innerText = titles[stepNum];
+
+            // Esconde atual
+            document.getElementById(`step-${currentStep}`).classList.remove('active');
+            
+            // Pequeno delay para a animação
+            setTimeout(() => {
+                currentStep = stepNum;
+                document.getElementById(`step-${stepNum}`).classList.add('active');
+                window.scrollTo(0, 0); // Sobe a página ao trocar de etapa
+            }, 300);
+        }
+
+        // Validação Etapa 0 (Nome e Turma)
+        function validateStep0() {
+            const nameInput = document.getElementById('student-name').value.trim();
+            const classInput = document.getElementById('student-class').value.trim();
+            
+            if (nameInput === '' || classInput === '') {
+                document.getElementById('error-0').classList.remove('hidden');
+                return false;
+            }
+            document.getElementById('error-0').classList.add('hidden');
+            currentData.name = nameInput;
+            currentData.studentClass = classInput;
+            return true;
+        }
+
+        // Validação Etapa 1 (Pesquisa - 3 perguntas)
+        function validateStep1Text() {
+            const q1 = document.getElementById('q1-text').value.trim();
+            const q2 = document.getElementById('q2-text').value.trim();
+            const q3 = document.getElementById('q3-text').value.trim();
+            
+            if (q1.length < 10 || q2.length < 10 || q3.length < 10) {
+                document.getElementById('error-1').classList.remove('hidden');
+                return false;
+            }
+            document.getElementById('error-1').classList.add('hidden');
+            currentData.q1 = q1;
+            currentData.q2 = q2;
+            currentData.q3 = q3;
+            return true;
+        }
+
+        // Lógica de Múltipla Escolha (Etapas 2, 3 e 4)
+        function selectOption(questionId, element, isCorrect, answerText) {
+            // Remove seleções anteriores
+            const container = document.getElementById(`options-${questionId}`);
+            const options = container.querySelectorAll('.option-card');
+            options.forEach(opt => {
+                opt.classList.remove('selected-correct', 'selected-wrong');
+                opt.style.pointerEvents = 'none'; // Bloqueia outras opções após escolha
+            });
+
+            const feedbackDiv = document.getElementById(`feedback-${questionId}`);
+            feedbackDiv.classList.remove('hidden');
+
+            if (isCorrect) {
+                element.classList.add('selected-correct');
+                feedbackDiv.classList.add('bg-green-100', 'text-green-800', 'border', 'border-green-300');
+                feedbackDiv.innerHTML = '<i class="fa-solid fa-circle-check"></i> <strong>Correto!</strong> Excelente análise do cenário.';
+                
+                // Salva a resposta
+                currentData[`${questionId}_choice`] = answerText;
+
+                // Mostra botão de avançar de acordo com a etapa
+                if(questionId === 'c1') {
+                    document.getElementById('btn-next-2').classList.remove('hidden');
+                    document.getElementById('btn-next-2').classList.add('flex');
+                } else if(questionId === 'c2') {
+                    document.getElementById('btn-next-3').classList.remove('hidden');
+                    document.getElementById('btn-next-3').classList.add('flex');
+                } else if(questionId === 'c3') {
+                    document.getElementById('btn-next-4').classList.remove('hidden');
+                    document.getElementById('btn-next-4').classList.add('flex');
+                }
+
+            } else {
+                element.classList.add('selected-wrong');
+                feedbackDiv.classList.add('bg-red-100', 'text-red-800', 'border', 'border-red-300');
+                feedbackDiv.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i> <strong>Cuidado!</strong> Essa não é a classificação correta. Lembre-se das consequências... Tente novamente.';
+                
+                // Permite clicar novamente nas outras
+                setTimeout(() => {
+                    options.forEach(opt => {
+                        opt.style.pointerEvents = 'auto';
+                        opt.classList.remove('selected-wrong');
+                    });
+                    feedbackDiv.classList.add('hidden');
+                    feedbackDiv.classList.remove('bg-red-100', 'text-red-800', 'border', 'border-red-300');
+                }, 3000);
+            }
+        }
+
+        // Etapa Final e Geração de PDF
+        function generateReport() {
+            const finalTxt = document.getElementById('q-final-text').value.trim();
+            if (finalTxt.length < 15) {
+                document.getElementById('error-5').classList.remove('hidden');
+                return;
+            }
+            document.getElementById('error-5').classList.add('hidden');
+            currentData.final_conclusion = finalTxt;
+
+            // Preenche os dados no template oculto do PDF
+            document.getElementById('pdf-name').innerText = currentData.name;
+            document.getElementById('pdf-class').innerText = currentData.studentClass;
+            document.getElementById('pdf-date').innerText = new Date().toLocaleDateString('pt-BR');
+            
+            document.getElementById('pdf-q1').innerText = currentData.q1;
+            document.getElementById('pdf-q2').innerText = currentData.q2;
+            document.getElementById('pdf-q3').innerText = currentData.q3;
+            
+            document.getElementById('pdf-c1').innerText = currentData.c1_choice;
+            document.getElementById('pdf-c2').innerText = currentData.c2_choice;
+            document.getElementById('pdf-c3').innerText = currentData.c3_choice;
+            
+            document.getElementById('pdf-final').innerText = currentData.final_conclusion;
+
+            // Pega o primeiro nome para a tela de sucesso
+            document.getElementById('display-name').innerText = currentData.name.split(' ')[0];
+
+            // Avança para a tela final (Sucesso)
+            goToStep(6);
+            
+            // Dispara o download
+            downloadPDF();
+        }
+
+        function downloadPDF() {
+            const element = document.getElementById('pdf-content');
+            element.classList.remove('hidden'); // Precisa estar visível para renderizar
+            element.style.display = 'block';
+
+            const opt = {
+                margin:       [15, 15, 15, 15], // Define margens em milímetros (Top, Left, Bottom, Right)
+                filename:     `Relatorio_Residuos_${currentData.name.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
+                pagebreak:    { mode: ['avoid-all', 'css', 'legacy'] } // Evita o corte no meio do conteúdo
+            };
+
+            // Nova Promessa html2pdf
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Esconde o template novamente após gerar
+                element.style.display = 'none';
+                element.classList.add('hidden');
+            });
+        }
+    </script>
+</body>
+</html>
